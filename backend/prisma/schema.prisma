@@ -261,6 +261,26 @@ model AiAuditLog {
   @@map("ai_audit_logs")
 }
 
+/// Records every MCP write operation with a before/after snapshot so a change
+/// can be reviewed and reverted. Written in the same transaction as the change.
+model ChangeLog {
+  id         String    @id @default(uuid())
+  timestamp  DateTime  @default(now())
+  toolName   String
+  entityType String // delivery | delivery_bulk | client | product | clientPrice
+  entityId   String? // affected record id (null for bulk operations)
+  action     String // create | update | bulk_update | delete
+  summary    String // human-readable Albanian description
+  before     Json? // snapshot used by revert_change
+  after      Json?
+  reverted   Boolean   @default(false)
+  revertedAt DateTime?
+
+  @@index([timestamp])
+  @@index([entityType, entityId])
+  @@map("change_logs")
+}
+
 model ReturnItem {
   id        String  @id @default(uuid())
   quantity  Int
