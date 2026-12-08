@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { formatDateAL } from '@/lib/date';
+import { formatDateAL, formatTimeAL } from '@/lib/date';
 import {
   ArrowLeft, MapPin, Phone, FileText, Banknote, CheckCircle2, Clock, XCircle,
   Printer, CheckCheck, Loader2,
@@ -272,7 +272,10 @@ export function ClientDetailPage() {
                           <Icon className={`h-3.5 w-3.5 shrink-0 ${st.color}`} />
                           <span className="text-sm">{d.items.map((i) => `${i.product.name} ×${i.quantity}`).join(', ')}</span>
                         </div>
-                        <p className="text-xs text-muted-foreground mt-0.5">{d.createdBy?.name}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {formatTimeAL(d.deliveryDate ?? d.createdAt)}
+                          {d.createdBy?.name ? ` · ${d.createdBy.name}` : ''}
+                        </p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         <Badge variant={d.isPaid ? 'default' : 'destructive'} className={d.isPaid ? 'bg-green-600' : ''}>

@@ -6,17 +6,11 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import api from '@/lib/api';
-import { formatDateAL } from '@/lib/date';
+import { formatDateAL, prodhimiTodayISO, prodhimiTomorrowISO } from '@/lib/date';
 import { useAuth } from '@/context/AuthContext';
 import type { DailyStock, Product } from '@/types';
 
 type InputMap = Record<string, number>;
-
-function tomorrow() {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  return d.toISOString().slice(0, 10);
-}
 
 function fmt(n: number) {
   return (isNaN(n) ? 0 : n).toLocaleString('sq-AL');
@@ -227,7 +221,7 @@ export function DailyStockPage() {
         .filter(([, qty]) => qty > 0)
         .map(([productId, quantity]) => ({ productId, quantity }));
       if (nextItems.length > 0) {
-        await api.post('/daily-stock', { items: nextItems, date: tomorrow() });
+        await api.post('/daily-stock', { items: nextItems, date: prodhimiTomorrowISO() });
       }
       setShowCloseDialog(false);
       await load();
@@ -271,7 +265,7 @@ export function DailyStockPage() {
         .filter(([, qty]) => qty > 0)
         .map(([productId, quantity]) => ({ productId, quantity }));
       if (items.length === 0) return;
-      await api.post('/daily-stock', { items, date: tomorrow() });
+      await api.post('/daily-stock', { items, date: prodhimiTomorrowISO() });
       setNextDayCreated(true);
       setShowNextDay(false);
     } finally {
@@ -279,7 +273,7 @@ export function DailyStockPage() {
     }
   }
 
-  const today = formatDateAL(new Date(), true);
+  const today = formatDateAL(prodhimiTodayISO(), true);
 
   if (isLoading) {
     return (
