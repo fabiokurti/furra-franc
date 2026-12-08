@@ -12,6 +12,10 @@ import { paymentWriteTools } from './paymentsWrite';
 import { clientWriteTools } from './clientsWrite';
 import { productWriteTools } from './productsWrite';
 import { changeTools } from './changes';
+import { deliveryWriteTools } from './deliveriesWrite';
+import { returnWriteTools } from './returnsWrite';
+import { dailyStockWriteTools } from './dailyStockWrite';
+import { staffReadTools, staffWriteTools } from './staffWrite';
 
 /** Read-only MCP tools (Phase 1). */
 const readTools: McpTool[] = [
@@ -23,6 +27,7 @@ const readTools: McpTool[] = [
   ...stockTools,
   ...returnTools,
   ...summaryTools,
+  ...staffReadTools,
 ];
 
 /**
@@ -34,6 +39,10 @@ const writeTools: McpTool[] = [
   ...paymentWriteTools,
   ...clientWriteTools,
   ...productWriteTools,
+  ...deliveryWriteTools,
+  ...returnWriteTools,
+  ...dailyStockWriteTools,
+  ...staffWriteTools,
   ...changeTools,
 ];
 

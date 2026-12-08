@@ -52,7 +52,16 @@ export function preview(summary: string, details: Record<string, unknown> = {}) 
 
 export interface ChangeInput {
   toolName: string;
-  entityType: 'delivery' | 'delivery_bulk' | 'client' | 'product' | 'clientPrice';
+  entityType:
+    | 'delivery'
+    | 'delivery_bulk'
+    | 'client'
+    | 'product'
+    | 'clientPrice'
+    | 'delivery_record'
+    | 'return_record'
+    | 'daily_stock'
+    | 'staff';
   entityId?: string | null;
   action: 'create' | 'update' | 'bulk_update' | 'delete';
   summary: string;
@@ -94,6 +103,82 @@ export async function resolveProduct(productId?: string | null, productName?: st
     return matches[0];
   }
   throw new ToolError('PRODUCT_REQUIRED', 'Nevojitet product_id ose product_name.');
+}
+
+/** Line item as accepted by the delivery/return/prodhimi write tools. */
+export const zItem = z.object({
+  product_id: z.string().nullable().optional(),
+  product_name: z.string().nullable().optional(),
+  quantity: z.number().int().min(0),
+  returned_quantity: z.number().int().min(0).nullable().optional(),
+});
+export type ItemArg = z.infer<typeof zItem>;
+
+export interface ResolvedItem {
+  productId: string;
+  productName: string;
+  quantity: number;
+  returnedQuantity: number;
+}
+
+/**
+ * Resolve product references in a list of items. Rejects duplicates and
+ * (when requireActive) inactive products, mirroring the REST controllers.
+ */
+export async function resolveItems(
+  items: ItemArg[] | undefined,
+  opts: { requireActive?: boolean; allowZero?: boolean } = {},
+): Promise<ResolvedItem[]> {
+  if (!Array.isArray(items) || items.length === 0) {
+    throw new ToolError('ITEMS_REQUIRED', 'Duhet të paktën një artikull.');
+  }
+  const out: ResolvedItem[] = [];
+  const seen = new Set<string>();
+  for (const it of items) {
+    const p = await resolveProduct(it.product_id ?? null, it.product_name ?? null);
+    if (opts.requireActive && !p.isActive) {
+      throw new ToolError('PRODUCT_INACTIVE', `Produkti '${p.name}' është joaktiv.`);
+    }
+    if (seen.has(p.id)) throw new ToolError('DUPLICATE_ITEM', `Produkti '${p.name}' është përsëritur.`);
+    seen.add(p.id);
+    if (!opts.allowZero && it.quantity <= 0) {
+      throw new ToolError('INVALID_QUANTITY', `Sasia për '${p.name}' duhet të jetë > 0.`);
+    }
+    const returned = it.returned_quantity ?? 0;
+    if (returned > it.quantity) {
+      throw new ToolError('INVALID_QUANTITY', `Sasia e kthyer për '${p.name}' s'mund të jetë më e madhe se sasia.`);
+    }
+    out.push({ productId: p.id, productName: p.name, quantity: it.quantity, returnedQuantity: returned });
+  }
+  return out;
+}
+
+/** "Bukë ×20, Simite ×10" — compact text for previews/summaries. */
+export function itemsText(items: { productName: string; quantity: number; returnedQuantity?: number }[]): string {
+  return items
+    .map((i) => `${i.productName} ×${i.quantity}${i.returnedQuantity ? ` (kthyer ${i.returnedQuantity})` : ''}`)
+    .join(', ');
+}
+
+/**
+ * Parse a delivery/return timestamp. Accepts YYYY-MM-DD (kept on that day, at
+ * the current time of day) or a full ISO datetime. Defaults to now.
+ */
+export function parseWhen(value: unknown, field: string): Date {
+  if (value === undefined || value === null || value === '') return new Date();
+  if (typeof value !== 'string') throw new ToolError('INVALID_DATE', `Fusha '${field}' është e pavlefshme.`);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const [y, m, d] = value.split('-').map(Number);
+    const now = new Date();
+    const dt = new Date(y, m - 1, d, now.getHours(), now.getMinutes(), now.getSeconds());
+    if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) {
+      throw new ToolError('INVALID_DATE', `Data '${value}' nuk është e vlefshme.`);
+    }
+    return dt;
+  }
+  const dt = new Date(value);
+  if (Number.isNaN(dt.getTime())) throw new ToolError('INVALID_DATE', `Data '${value}' nuk është e vlefshme.`);
+  return dt;
 }
 
 /** Resolve a STAFF user by id or name (used for client assignment). */

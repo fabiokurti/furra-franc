@@ -137,4 +137,48 @@ const setClientPrice: McpTool = {
   },
 };
 
-export const productWriteTools: McpTool[] = [updateProduct, setClientPrice];
+const adjustProductStock: McpTool = {
+  name: 'adjust_product_stock',
+  description:
+    'Lëvizje magazine: shto (delta pozitive, p.sh. hyrje malli) ose zbrit (delta negative, p.sh. dëmtim/humbje) sasinë në magazinë të një produkti, me arsye opsionale. Magazina s\'mund të bjerë nën 0. Pa confirm:true kthen parapamje.',
+  inputSchema: {
+    product_id: zNullableStr,
+    product_name: zNullableStr,
+    delta: z.number().int().describe('Ndryshimi i sasisë: +10 shton, -5 zbret'),
+    reason: zNullableStr,
+    confirm: zConfirm,
+  },
+  async handler(args) {
+    assertWritesEnabled();
+    const product = await resolveProduct(args.product_id as string | null, args.product_name as string | null);
+    const delta = Math.trunc(args.delta as number);
+    if (delta === 0) throw new ToolError('INVALID_QUANTITY', 'Delta duhet të jetë e ndryshme nga 0.');
+    const next = product.stock + delta;
+    if (next < 0) {
+      throw new ToolError('INSUFFICIENT_STOCK', `Magazina e '${product.name}' është ${product.stock}; s'mund të zbritet ${-delta}.`);
+    }
+    const reason = (args.reason as string | null)?.trim();
+    const summary = `Magazina '${product.name}': ${product.stock} → ${next} (${delta > 0 ? '+' : ''}${delta})${reason ? ` — ${reason}` : ''}`;
+    if (!isConfirmed(args)) return preview(summary, { product_id: product.id, from: product.stock, to: next });
+
+    const change = await prisma.$transaction(async (tx) => {
+      const fresh = await tx.product.findUniqueOrThrow({ where: { id: product.id }, select: { stock: true } });
+      const target = fresh.stock + delta;
+      if (target < 0) throw new ToolError('INSUFFICIENT_STOCK', `Magazina ndryshoi ndërkohë (${fresh.stock}); provo sërish.`);
+      await tx.product.update({ where: { id: product.id }, data: { stock: target } });
+      return recordChange(tx, {
+        toolName: 'adjust_product_stock',
+        entityType: 'product',
+        entityId: product.id,
+        action: 'update',
+        summary,
+        before: { stock: fresh.stock },
+        after: { stock: target, delta, reason: reason ?? null },
+      });
+    });
+
+    return { applied: true, change_id: change.id, product_id: product.id, stock: next, summary };
+  },
+};
+
+export const productWriteTools: McpTool[] = [updateProduct, setClientPrice, adjustProductStock];

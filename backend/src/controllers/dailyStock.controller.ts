@@ -1,35 +1,9 @@
 import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
+import { prodhimiToday } from '../lib/prodhimiDay';
 
-// The production ("prodhimi") day flips at 16:00 Albania time (Europe/Tirane,
-// DST-aware). From 16:00 onward, "today" points at the NEXT calendar day's entry
-// (the day being produced for); before 16:00 it stays on the current calendar day.
-// The returned date is the UTC-midnight label of that business day, matching how
-// entries are stored. Keep in sync with the frontend prodhimi helpers in date.ts.
-function todayDate() {
-  const now = new Date();
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Europe/Tirane',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(now);
-  const get = (type: string) => Number(parts.find((p) => p.type === type)!.value);
-
-  const date = new Date(Date.UTC(get('year'), get('month') - 1, get('day')));
-  if (get('hour') >= 16) {
-    date.setUTCDate(date.getUTCDate() + 1);
-  }
-  return date;
-}
-
-function tomorrowDate() {
-  const d = todayDate();
-  d.setUTCDate(d.getUTCDate() + 1);
-  return d;
-}
+// "Today" for the prodhimi flips at 16:00 Albania time — see lib/prodhimiDay.ts.
+const todayDate = () => prodhimiToday();
 
 async function fetchEntryWithDelivered(id: string) {
   const entry = await prisma.dailyStock.findUnique({
