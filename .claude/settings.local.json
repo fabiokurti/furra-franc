@@ -10,7 +10,8 @@
       "Bash(node -e ' *)",
       "Bash(npm run *)",
       "Bash(git commit *)",
-      "Bash(xargs cat)"
+      "Bash(xargs cat)",
+      "Bash(node -e \"const p=require\\('../node_modules/@modelcontextprotocol/sdk/package.json'\\); const k=Object.keys\\(p.exports\\); console.log\\(k.filter\\(x=>x.includes\\('mcp'\\)||x.includes\\('streamable'\\)||x.includes\\('server/'\\)\\)\\); console.log\\('has ./*:', k.includes\\('./*'\\), p.exports['./*']||''\\)\")"
     ]
   }
 }
